@@ -1,0 +1,759 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Stowaway</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" defer></script>
+<style>
+/* Layout: one narrow column, phone first. Label-maker feel: location tags as tape, quantities in mono. */
+:root {
+  --bg: #EDF0EE;
+  --surface: #FFFFFF;
+  --ink: #16201D;
+  --muted: #5A6963;
+  --line: #D2D9D5;
+  --tape: #16201D;
+  --tape-ink: #EDF0EE;
+  --accent: #D4440C;
+  --accent-ink: #FFFFFF;
+  --ok: #1D7447;
+  --warn: #9A5B00;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1514;
+    --surface: #172120;
+    --ink: #E7EEEB;
+    --muted: #8FA09A;
+    --line: #2A3835;
+    --tape: #E7EEEB;
+    --tape-ink: #0F1514;
+    --accent: #FF7B3F;
+    --accent-ink: #1C0D05;
+    --ok: #5CC58B;
+    --warn: #E3A23B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1514;
+  --surface: #172120;
+  --ink: #E7EEEB;
+  --muted: #8FA09A;
+  --line: #2A3835;
+  --tape: #E7EEEB;
+  --tape-ink: #0F1514;
+  --accent: #FF7B3F;
+  --accent-ink: #1C0D05;
+  --ok: #5CC58B;
+  --warn: #E3A23B;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1; letter-spacing: -0.01em; margin: 0; }
+.totals { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.totals b { color: var(--ink); font-weight: 500; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+label.field, .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cap { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+input[type="text"], input[type="search"], input[type="number"], select, textarea {
+  width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 11px; min-height: 42px;
+}
+textarea { min-height: 64px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.8; }
+
+.scan {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 18px 16px;
+  font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: 0.01em; cursor: pointer; user-select: none;
+}
+.scan:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.scan[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+.scan svg { width: 26px; height: 26px; flex: none; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.row2 { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn {
+  flex: 1 1 140px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 42px;
+  display: inline-flex; align-items: center; justify-content: center; text-align: center; font-weight: 500;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.danger { color: #B3261E; border-color: currentColor; }
+:root[data-theme="dark"] .btn.danger { color: #FF8F86; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.danger { color: #FF8F86; } }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+
+.status { min-height: 22px; font-size: 14px; color: var(--muted); }
+.status.ok { color: var(--ok); }
+.status.warn { color: var(--warn); }
+.status strong { color: var(--ink); font-weight: 600; }
+
+details.add > summary { list-style: none; cursor: pointer; }
+details.add > summary::-webkit-details-marker { display: none; }
+details.add[open] > summary { margin-bottom: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 .wide { grid-column: 1 / -1; }
+@media (max-width: 440px) { .grid2 { grid-template-columns: 1fr; } }
+
+.tools { display: flex; flex-direction: column; gap: 10px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 13px; min-height: 32px; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.group { display: flex; flex-direction: column; gap: 8px; }
+.tape {
+  align-self: flex-start; max-width: 100%; background: var(--tape); color: var(--tape-ink); border-radius: 3px; padding: 4px 10px;
+  font-family: var(--font-mono); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; overflow-wrap: anywhere;
+}
+.tape span { opacity: 0.65; margin-left: 8px; }
+ul.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+li.item { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+li.item.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { li.item.flash { animation: none; border-color: var(--accent); } }
+.main { flex: 1 1 160px; min-width: 0; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.cat { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; }
+.code { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.qty button { width: 38px; height: 38px; border: 0; background: transparent; font-size: 20px; line-height: 1; }
+.qty button[disabled] { opacity: 0.3; cursor: default; }
+.qty output { min-width: 34px; text-align: center; font-family: var(--font-mono); font-weight: 500; font-size: 16px; font-variant-numeric: tabular-nums; }
+.editbtn { background: transparent; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 8px 4px; min-height: 38px; }
+.editpanel { flex: 1 1 100%; border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+.empty { border: 1px dashed var(--line); border-radius: 10px; padding: 28px 18px; text-align: center; color: var(--muted); }
+.empty h2 { font-family: var(--font-display); font-size: 22px; color: var(--ink); margin: 0 0 6px; }
+.empty p { margin: 0 auto; max-width: 42ch; }
+.notice { border: 1px solid var(--warn); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+footer { display: flex; flex-direction: column; gap: 10px; color: var(--muted); font-size: 13px; }
+.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.thumb { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; flex: none; background: var(--bg); border: 1px solid var(--line); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.shot { position: relative; aspect-ratio: 1; max-width: 100%; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+.shot button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: var(--tape); color: var(--tape-ink); font-size: 16px; line-height: 1; }
+.lb { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.lb img { max-width: 100%; max-height: calc(100% - 64px); object-fit: contain; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Stowaway</h1>
+    <div class="totals" id="totals" aria-live="polite">Opening…</div>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="panel" aria-label="Scan items">
+    <div class="field">
+      <label class="cap" for="loc">Filing into</label>
+      <input type="text" id="loc" list="locs" placeholder="e.g. Hall bookshelf, Box 4, Closet top shelf" autocomplete="off">
+      <datalist id="locs"></datalist>
+    </div>
+
+    <label class="scan" id="scanLabel" for="cam">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M7 9v6M10 9v6M13 9v6M17 9v6"/></svg>
+      Scan item
+      <input class="vh" type="file" id="cam" accept="image/*" capture="environment">
+    </label>
+
+    <div class="row2">
+      <label class="btn" for="lib" id="libLabel">Pick a photo<input class="vh" type="file" id="lib" accept="image/*"></label>
+      <button class="btn" type="button" id="addToggle" aria-expanded="false" aria-controls="addForm">Add by hand</button>
+    </div>
+
+    <div class="status" id="status" role="status" aria-live="polite">Point the camera at a barcode, or at the item itself.</div>
+
+    <form id="addForm" class="grid2" hidden>
+      <label class="field wide"><span class="cap">Name</span><input type="text" id="aName" placeholder="Black leather boots, size 9" autocomplete="off" required></label>
+      <label class="field"><span class="cap">Category</span><select id="aCat"></select></label>
+      <label class="field"><span class="cap">Quantity</span><input type="number" id="aQty" min="1" step="1" value="1" inputmode="numeric"></label>
+      <label class="field wide"><span class="cap">Barcode (optional)</span><input type="text" id="aCode" inputmode="numeric" autocomplete="off" placeholder="Type the number under the bars"></label>
+      <label class="field"><span class="cap">Value each ($)</span><input type="number" id="aVal" min="0" step="0.01" inputmode="decimal"></label>
+      <label class="field"><span class="cap">Serial number</span><input type="text" id="aSerial" autocomplete="off"></label>
+      <label class="field wide"><span class="cap">Photos (optional)</span><input type="file" id="aPhoto" accept="image/*" multiple></label>
+      <div class="wide row2"><button class="btn primary" type="submit" id="aSave">Add to inventory</button></div>
+    </form>
+  </section>
+
+  <section class="tools" aria-label="Find items">
+    <input type="search" id="q" placeholder="Search name, barcode, place" autocomplete="off">
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <main id="list" aria-live="polite"></main>
+
+  <footer>
+    <div class="row2"><button class="btn" type="button" id="exportBtn" hidden>Download as CSV</button></div>
+    <p id="privacy" style="margin:0">Items and photos are saved in a private space tied to your account. Nobody else who opens this page can see them. Photos are shrunk to about 1280 pixels on the long side, which is plenty for a claim.</p>
+  </footer>
+</div>
+<div class="lb" id="lb" hidden role="dialog" aria-label="Photo">
+  <img id="lbImg" alt="">
+  <button class="btn primary" type="button" id="lbClose" style="flex:none;min-width:120px">Close</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var CATS = ["Books", "Shoes", "Clothes", "Boxed items", "Electronics", "Kitchen", "Tools", "Other"];
+  var $ = function (id) { return document.getElementById(id); };
+
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    var a = attrs || {};
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v === false || v == null) return;
+      if (k === "class") e.className = v;
+      else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, "");
+      else e.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      for (var j = 0; j < kids.length; j++) {
+        var c = kids[j];
+        if (c == null || c === false) continue;
+        e.append(c.nodeType ? c : document.createTextNode(String(c)));
+      }
+    }
+    return e;
+  }
+
+  var state = {
+    items: [], loaded: false, ref: null, canWrite: false,
+    loc: "", q: "", cat: "", editing: null, pendingRender: false,
+    flash: null, busy: false, sample: null, canSeeImages: false, downloads: null
+  };
+
+  try { state.loc = localStorage.getItem("stowaway.loc") || ""; } catch (e) {}
+
+  // ---------- helpers ----------
+  function slug(s) {
+    return String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
+  }
+  function makeId(it) {
+    var code = String(it.barcode || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 60);
+    if (code) return "b" + code;
+    var s = slug(it.name || "");
+    return s ? "n-" + s : "x" + Date.now();
+  }
+  var chain = Promise.resolve();
+  function queue(fn) {
+    var p = chain.then(fn, fn);
+    chain = p.catch(function () {});
+    return p;
+  }
+  function setStatus(msg, kind, strong) {
+    var el = $("status");
+    el.className = "status" + (kind ? " " + kind : "");
+    el.textContent = "";
+    if (strong) { el.append(document.createTextNode(msg + " "), h("strong", null, strong)); }
+    else el.textContent = msg;
+  }
+  function showStatusParts(kind, parts) {
+    var el = $("status");
+    el.className = "status" + (kind ? " " + kind : "");
+    el.textContent = "";
+    parts.forEach(function (p) { el.append(typeof p === "string" ? document.createTextNode(p) : h("strong", null, p.b)); });
+  }
+
+  // ---------- data ----------
+  function addOrBump(it) {
+    return queue(async function () {
+      var id = makeId(it);
+      var ref = state.ref.doc(id);
+      var snap = await ref.get();
+      var now = Date.now();
+      var inc = Math.max(1, Math.floor(Number(it.qty) || 1));
+      if (snap.exists) {
+        var d = snap.data();
+        var qty = (Number(d.qty) || 1) + inc;
+        await ref.update({ qty: qty, updatedAt: now });
+        return { dup: true, id: id, name: d.name, qty: qty, location: d.location || "" };
+      }
+      var doc = {
+        name: it.name, barcode: String(it.barcode || ""), category: it.category || "Other",
+        location: it.location || "", notes: it.notes || "", value: Math.max(0, Number(it.value) || 0), serial: it.serial || "",
+        photoIds: [], thumb: "", qty: inc, createdAt: now, updatedAt: now
+      };
+      await ref.set(doc);
+      return { dup: false, id: id, name: doc.name, qty: doc.qty, location: doc.location };
+    });
+  }
+  function patchItem(id, fields) {
+    return queue(function () { fields.updatedAt = Date.now(); return state.ref.doc(id).update(fields); });
+  }
+  function removeItem(id) {
+    return queue(async function () {
+      var it = findById(id);
+      var ids = (it && it.photoIds) || [];
+      for (var i = 0; i < ids.length; i++) { try { await state.photosRef.doc(ids[i]).delete(); } catch (e) {} }
+      await state.ref.doc(id).delete();
+    });
+  }
+  function findById(id) { return state.items.find(function (i) { return i.id === id; }); }
+  function money(n) { return Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+
+  // ---------- photos ----------
+  var MAX_PHOTOS = 40;
+  function loadBitmap(src) {
+    if (typeof src === "string") {
+      return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = src; });
+    }
+    return createImageBitmap(src);
+  }
+  async function shrink(src, maxDim, q0, maxLen) {
+    var bmp = await loadBitmap(src);
+    var sw = bmp.naturalWidth || bmp.width, sh = bmp.naturalHeight || bmp.height;
+    var scales = [1, 0.8, 0.65, 0.5], out = "";
+    for (var s = 0; s < scales.length; s++) {
+      var k = Math.min(1, maxDim / Math.max(sw, sh)) * scales[s];
+      var cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(sw * k));
+      cv.height = Math.max(1, Math.round(sh * k));
+      cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+      for (var q = q0; q >= 0.45; q -= 0.1) {
+        out = cv.toDataURL("image/jpeg", q);
+        if (out.length <= maxLen) return out;
+      }
+    }
+    throw new Error("photo too large");
+  }
+  function attachPhoto(itemId, file, onlyIfNone) {
+    return queue(async function () {
+      var ref = state.ref.doc(itemId);
+      var snap = await ref.get();
+      if (!snap.exists) return "missing";
+      var d = snap.data();
+      var ids = (d.photoIds || []).slice();
+      if (onlyIfNone && ids.length) return "skipped";
+      if (ids.length >= MAX_PHOTOS) return "full";
+      var data = await shrink(file, 1280, 0.8, 200000);
+      var thumb = d.thumb || await shrink(file, 160, 0.6, 20000);
+      var pid = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await state.photosRef.doc(pid).set({ itemId: itemId, data: data, createdAt: Date.now() });
+      ids.push(pid);
+      await ref.update({ photoIds: ids, thumb: thumb, updatedAt: Date.now() });
+      return "ok";
+    });
+  }
+  function removePhoto(itemId, pid) {
+    return queue(async function () {
+      await state.photosRef.doc(pid).delete();
+      var ref = state.ref.doc(itemId);
+      var snap = await ref.get();
+      if (!snap.exists) return;
+      var ids = (snap.data().photoIds || []).filter(function (x) { return x !== pid; });
+      var upd = { photoIds: ids, thumb: "", updatedAt: Date.now() };
+      if (ids.length) {
+        var p = await state.photosRef.doc(ids[0]).get();
+        if (p.exists) { try { upd.thumb = await shrink(p.data().data, 160, 0.6, 20000); } catch (e) {} }
+      }
+      await ref.update(upd);
+    });
+  }
+  function openLightbox(src) { $("lbImg").src = src; $("lb").hidden = false; $("lbClose").focus(); }
+  function closeLightbox() { $("lb").hidden = true; $("lbImg").removeAttribute("src"); }
+
+  function photoSection(it) {
+    var gal = h("div", { class: "gallery" });
+    var msg = h("div", { class: "status", role: "status" });
+    function reload() {
+      state.photosRef.where("itemId", "==", it.id).get().then(function (snap) {
+        var docs = snap.docs.map(function (d) { var v = d.data(); return { id: d.id, data: v.data, at: v.createdAt || 0 }; })
+          .sort(function (a, b) { return a.at - b.at; });
+        gal.textContent = "";
+        if (!docs.length) { gal.append(h("div", { class: "cap", style: "grid-column:1/-1" }, "No photos yet")); return; }
+        docs.forEach(function (p) {
+          gal.append(h("div", { class: "shot" },
+            h("img", { src: p.data, alt: "Photo of " + it.name, onclick: function () { openLightbox(p.data); } }),
+            h("button", {
+              type: "button", "aria-label": "Remove photo",
+              onclick: function () {
+                removePhoto(it.id, p.id).then(reload).catch(function () { msg.textContent = "Could not remove that photo."; });
+              }
+            }, "×")));
+        });
+      }).catch(function () { gal.textContent = "Could not load photos."; });
+    }
+    async function pick(e) {
+      var files = Array.prototype.slice.call(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+      var saved = 0, full = false, failed = false;
+      msg.textContent = "Saving photo…";
+      for (var i = 0; i < files.length; i++) {
+        try {
+          var r = await attachPhoto(it.id, files[i], false);
+          if (r === "ok") saved++; else if (r === "full") full = true;
+        } catch (err) { failed = true; }
+      }
+      msg.textContent = (saved ? "Saved " + saved + (saved === 1 ? " photo. " : " photos. ") : "") +
+        (full ? "An item holds up to " + MAX_PHOTOS + " photos. " : "") + (failed ? "One photo could not be saved." : "");
+      reload();
+    }
+    reload();
+    return h("div", { class: "field wide" },
+      h("span", { class: "cap" }, "Photos"),
+      gal,
+      h("div", { class: "row2" },
+        h("label", { class: "btn" }, "Take photo", h("input", { class: "vh", type: "file", accept: "image/*", capture: "environment", onchange: pick })),
+        h("label", { class: "btn" }, "Choose photos", h("input", { class: "vh", type: "file", accept: "image/*", multiple: true, onchange: pick }))),
+      msg);
+  }
+
+  // ---------- scanning ----------
+  async function readBarcode(file) {
+    if ("BarcodeDetector" in window) {
+      try {
+        var bmp = await createImageBitmap(file);
+        var found = await new BarcodeDetector().detect(bmp);
+        if (found && found[0] && found[0].rawValue) return found[0].rawValue;
+      } catch (e) {}
+    }
+    if (window.ZXing) {
+      var url = URL.createObjectURL(file);
+      try {
+        var res = await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url);
+        return res.getText();
+      } catch (e) {} finally { URL.revokeObjectURL(url); }
+    }
+    return null;
+  }
+
+  async function identify(file) {
+    if (!state.sample || !state.canSeeImages) return null;
+    var names = state.items.slice(0, 300).map(function (i) { return i.name; });
+    var prompt =
+      "You are cataloguing a household inventory. The photo shows one item: a book, shoe, piece of clothing, boxed item, gadget or similar.\n" +
+      "Reply with only a JSON object: {\"name\": string, \"category\": string}.\n" +
+      "name: short and specific, at most 60 characters. Include brand, colour or size when visible. For a book, use the title and author.\n" +
+      "category: one of " + JSON.stringify(CATS) + ".\n" +
+      "If the item is clearly the same thing as one already in the inventory, set name to that existing name exactly, character for character.\n" +
+      "Existing items: " + JSON.stringify(names);
+    try {
+      var out = await state.sample.json(prompt, { images: file, modelTier: "quick", cache: false });
+      if (out && typeof out.name === "string" && out.name.trim()) {
+        return { name: out.name.trim().slice(0, 80), category: CATS.indexOf(out.category) >= 0 ? out.category : "Other" };
+      }
+    } catch (e) {
+      if (e && (e.code === "not_granted" || e.code === "sampling_disabled" || e.code === "images_unavailable" || e.code === "capability_disabled" || e.code === "not_declared")) {
+        state.sample = null;
+      }
+    }
+    return null;
+  }
+
+  function reportResult(r, via) {
+    state.flash = r.id;
+    var where = r.location ? " in " + r.location : "";
+    if (r.dup) showStatusParts("ok", ["Already had ", { b: r.name }, ". Quantity is now " + r.qty + where + "."]);
+    else showStatusParts("ok", ["Added ", { b: r.name }, where + (via ? " (" + via + ")" : "") + ". Tap Edit if the name is off."]);
+  }
+
+  async function onPhoto(file) {
+    if (!file || state.busy || !state.canWrite) return;
+    state.busy = true;
+    document.body.setAttribute("aria-busy", "true");
+    setStatus("Reading photo…");
+    try {
+      var code = await readBarcode(file);
+      if (code) {
+        var existing = findById(makeId({ barcode: code }));
+        if (existing) {
+          var r0 = await addOrBump({ name: existing.name, barcode: code, location: state.loc });
+          try { await attachPhoto(r0.id, file, true); } catch (pe) {}
+          reportResult(r0);
+          return;
+        }
+      }
+      setStatus(code ? "Barcode " + code + " is new. Identifying the item…" : "No barcode found. Identifying the item…");
+      var info = await identify(file);
+      if (info) {
+        var r = await addOrBump({ name: info.name, category: info.category, barcode: code || "", location: state.loc });
+        try { await attachPhoto(r.id, file, true); } catch (pe) {}
+        reportResult(r, code ? "barcode " + code : "from the photo");
+      } else {
+        openAddForm();
+        state.pendingPhoto = file;
+        $("aCode").value = code || "";
+        $("aName").focus();
+        setStatus(code ? "Barcode " + code + " is new. Type a name to save it." : "Could not identify that. Type a name to save it.", "warn");
+      }
+    } catch (e) {
+      setStatus("Could not save that scan. Try again.", "warn");
+    } finally {
+      state.busy = false;
+      document.body.removeAttribute("aria-busy");
+    }
+  }
+
+  // ---------- rendering ----------
+  function matches(it) {
+    if (state.cat && it.category !== state.cat) return false;
+    if (!state.q) return true;
+    var hay = [it.name, it.barcode, it.location, it.category, it.notes].join(" ").toLowerCase();
+    return state.q.toLowerCase().split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
+  }
+
+  function catSelect(id, value) {
+    var s = h("select", { id: id });
+    CATS.forEach(function (c) { s.append(h("option", { value: c, selected: c === value }, c)); });
+    return s;
+  }
+
+  function renderRow(it) {
+    var li = h("li", { class: "item" + (state.flash === it.id ? " flash" : "") });
+    var qty = Number(it.qty) || 1;
+    if (it.thumb) li.append(h("img", { class: "thumb", src: it.thumb, alt: "" }));
+    li.append(
+      h("div", { class: "main" },
+        h("div", { class: "name" }, it.name),
+        h("div", { class: "meta" },
+          h("span", { class: "cat" }, it.category || "Other"),
+          it.barcode ? h("span", { class: "code" }, it.barcode) : null,
+          it.value ? h("span", null, "$" + money(it.value) + (qty > 1 ? " each" : "")) : null,
+          (it.photoIds && it.photoIds.length) ? h("span", null, it.photoIds.length + (it.photoIds.length === 1 ? " photo" : " photos")) : null)),
+      h("div", { class: "qty", role: "group", "aria-label": "Quantity of " + it.name },
+        h("button", { type: "button", "aria-label": "One fewer", disabled: qty <= 1, onclick: function () { patchItem(it.id, { qty: qty - 1 }); } }, "−"),
+        h("output", null, String(qty)),
+        h("button", { type: "button", "aria-label": "One more", onclick: function () { patchItem(it.id, { qty: qty + 1 }); } }, "+")),
+      h("button", {
+        class: "editbtn", type: "button", "aria-expanded": state.editing === it.id ? "true" : "false",
+        onclick: function () { state.editing = state.editing === it.id ? null : it.id; state.pendingRender = false; render(); }
+      }, state.editing === it.id ? "Close" : "Edit"));
+    if (state.editing === it.id) li.append(renderEditor(it));
+    return li;
+  }
+
+  function renderEditor(it) {
+    var n = h("input", { type: "text", id: "eName", value: it.name, autocomplete: "off" });
+    var c = catSelect("eCat", it.category || "Other");
+    var l = h("input", { type: "text", id: "eLoc", value: it.location || "", list: "locs", autocomplete: "off" });
+    var b = h("input", { type: "text", id: "eCode", value: it.barcode || "", autocomplete: "off" });
+    var q = h("input", { type: "number", id: "eQty", min: "1", step: "1", value: String(Number(it.qty) || 1), inputmode: "numeric" });
+    var nt = h("textarea", { id: "eNotes", placeholder: "Size, condition, what it belongs to" });
+    nt.value = it.notes || "";
+    var v = h("input", { type: "number", id: "eVal", min: "0", step: "0.01", inputmode: "decimal", value: it.value ? String(it.value) : "" });
+    var sr = h("input", { type: "text", id: "eSerial", value: it.serial || "", autocomplete: "off" });
+    var del = h("button", { class: "btn danger", type: "button" }, "Delete");
+    var armed = false;
+    del.addEventListener("click", function () {
+      if (!armed) { armed = true; del.textContent = "Tap again to delete"; return; }
+      state.editing = null;
+      removeItem(it.id).catch(function () { setStatus("Could not delete that item.", "warn"); });
+    });
+    var save = h("button", { class: "btn primary", type: "button" }, "Save changes");
+    save.addEventListener("click", function () {
+      var name = n.value.trim();
+      if (!name) { n.focus(); return; }
+      var qty = Math.max(1, Math.floor(Number(q.value) || 1));
+      state.editing = null;
+      patchItem(it.id, { name: name, category: c.value, location: l.value.trim(), barcode: b.value.trim(), qty: qty, notes: nt.value.trim(),
+        value: Math.max(0, Number(v.value) || 0), serial: sr.value.trim() })
+        .catch(function () { setStatus("Could not save those changes.", "warn"); });
+    });
+    var f = function (label, el, wide) { return h("label", { class: "field" + (wide ? " wide" : "") }, h("span", { class: "cap" }, label), el); };
+    return h("div", { class: "editpanel" },
+      h("div", { class: "grid2" },
+        f("Name", n, true), f("Category", c), f("Quantity", q), f("Location", l, true), f("Value each ($)", v), f("Serial number", sr),
+        f("Barcode", b, true), f("Notes", nt, true), photoSection(it)),
+      h("div", { class: "row2" }, save, del));
+  }
+
+  function renderChips() {
+    var present = {};
+    state.items.forEach(function (i) { present[i.category || "Other"] = true; });
+    var box = $("chips");
+    box.textContent = "";
+    if (!state.items.length) return;
+    var all = [""].concat(CATS.filter(function (c) { return present[c]; }));
+    all.forEach(function (c) {
+      box.append(h("button", {
+        class: "chip", type: "button", "aria-pressed": state.cat === c ? "true" : "false",
+        onclick: function () { state.cat = c; render(); }
+      }, c || "All"));
+    });
+  }
+
+  function renderLocs() {
+    var dl = $("locs");
+    dl.textContent = "";
+    var seen = {};
+    state.items.forEach(function (i) { if (i.location) seen[i.location] = true; });
+    Object.keys(seen).sort().forEach(function (v) { dl.append(h("option", { value: v })); });
+  }
+
+  function render() {
+    var pieces = state.items.reduce(function (s, i) { return s + (Number(i.qty) || 1); }, 0);
+    $("totals").textContent = "";
+    if (state.loaded) {
+      $("totals").append(h("b", null, String(state.items.length)), " items · ", h("b", null, String(pieces)), " pieces");
+      var worth = state.items.reduce(function (s, i) { return s + (Number(i.value) || 0) * (Number(i.qty) || 1); }, 0);
+      if (worth) $("totals").append(" · ", h("b", null, "$" + money(worth)), " total value");
+    }
+    else $("totals").textContent = "Opening…";
+    renderChips();
+    renderLocs();
+
+    var list = $("list");
+    list.textContent = "";
+    if (!state.loaded) {
+      list.append(h("div", { class: "empty" }, h("p", null, "Opening your inventory…")));
+      return;
+    }
+    if (!state.items.length) {
+      list.append(h("div", { class: "empty" },
+        h("h2", null, "Nothing filed yet"),
+        h("p", null, "Type where you are standing above, such as “Hall bookshelf” or “Box 4”, then tap Scan item. Scan the same thing twice and its quantity goes to 2.")));
+      return;
+    }
+    var shown = state.items.filter(matches);
+    if (!shown.length) {
+      list.append(h("div", { class: "empty" }, h("p", null, "No items match that search.")));
+      return;
+    }
+    var groups = {};
+    shown.forEach(function (i) { var k = i.location || ""; (groups[k] = groups[k] || []).push(i); });
+    var keys = Object.keys(groups).sort(function (a, b) {
+      if (!a) return 1; if (!b) return -1; return a.localeCompare(b);
+    });
+    var wrap = h("div", { style: "display:flex;flex-direction:column;gap:20px" });
+    keys.forEach(function (k) {
+      var arr = groups[k].sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+      var count = arr.reduce(function (s, i) { return s + (Number(i.qty) || 1); }, 0);
+      wrap.append(h("section", { class: "group" },
+        h("div", { class: "tape" }, k || "No location", h("span", null, String(count))),
+        h("ul", { class: "items" }, arr.map(renderRow))));
+    });
+    list.append(wrap);
+    state.flash = null;
+  }
+
+  function openAddForm() {
+    $("addForm").hidden = false;
+    $("addToggle").setAttribute("aria-expanded", "true");
+  }
+
+  // ---------- events ----------
+  $("loc").value = state.loc;
+  $("loc").addEventListener("input", function (e) {
+    state.loc = e.target.value.trim();
+    try { localStorage.setItem("stowaway.loc", state.loc); } catch (err) {}
+  });
+  $("q").addEventListener("input", function (e) { state.q = e.target.value.trim(); render(); });
+  $("addToggle").addEventListener("click", function () {
+    var open = $("addForm").hidden;
+    $("addForm").hidden = !open;
+    $("addToggle").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) $("aName").focus();
+  });
+  $("aCat").replaceWith(catSelect("aCat", "Other"));
+  function onFile(e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; onPhoto(f); }
+  $("cam").addEventListener("change", onFile);
+  $("lbClose").addEventListener("click", closeLightbox);
+  $("lb").addEventListener("click", function (e) { if (e.target === $("lb")) closeLightbox(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("lb").hidden) closeLightbox(); });
+  $("lib").addEventListener("change", onFile);
+
+  $("addForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (!state.canWrite) return;
+    var name = $("aName").value.trim();
+    if (!name) { $("aName").focus(); return; }
+    $("aSave").disabled = true;
+    try {
+      var r = await addOrBump({
+        name: name, category: $("aCat").value, barcode: $("aCode").value.trim(),
+        qty: $("aQty").value, location: state.loc, value: $("aVal").value, serial: $("aSerial").value.trim()
+      });
+      var files = Array.prototype.slice.call($("aPhoto").files || []);
+      if (state.pendingPhoto) files.unshift(state.pendingPhoto);
+      state.pendingPhoto = null;
+      for (var k = 0; k < files.length; k++) { try { await attachPhoto(r.id, files[k], false); } catch (pe) {} }
+      reportResult(r);
+      $("aName").value = ""; $("aCode").value = ""; $("aQty").value = "1"; $("aVal").value = ""; $("aSerial").value = ""; $("aPhoto").value = "";
+      $("aName").focus();
+    } catch (err) {
+      setStatus("Could not save that item.", "warn");
+    } finally { $("aSave").disabled = false; }
+  });
+
+  $("exportBtn").addEventListener("click", async function () {
+    if (!state.downloads) return;
+    var esc = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var rows = [["Name", "Quantity", "Value each", "Serial number", "Category", "Location", "Barcode", "Notes", "Photos"]];
+    state.items.slice().sort(function (a, b) { return String(a.location || "").localeCompare(String(b.location || "")) || String(a.name).localeCompare(String(b.name)); })
+      .forEach(function (i) { rows.push([i.name, i.qty, i.value || "", i.serial, i.category, i.location, i.barcode, i.notes, (i.photoIds || []).length]); });
+    try {
+      await state.downloads.save({ filename: "stowaway-inventory.csv", data: rows.map(function (r) { return r.map(esc).join(","); }).join("\n") });
+    } catch (e) {
+      if (e && e.code !== "declined") setStatus("Could not export the list.", "warn");
+    }
+  });
+
+  document.addEventListener("focusout", function () {
+    if (state.pendingRender) setTimeout(function () {
+      if (state.pendingRender && !(document.activeElement && document.activeElement.closest && document.activeElement.closest(".editpanel"))) { state.pendingRender = false; render(); }
+    }, 0);
+  });
+
+  // ---------- startup ----------
+  function disable(msg) {
+    var n = $("notice");
+    n.hidden = false; n.textContent = msg;
+    $("scanLabel").setAttribute("aria-disabled", "true");
+    $("cam").disabled = true; $("lib").disabled = true; $("addToggle").disabled = true;
+    state.loaded = true; render();
+  }
+
+  render();
+  var use = function (n) { return window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null); };
+  Promise.all([use("db"), use("user"), use("sample"), use("downloads")]).then(async function (r) {
+    var db = r[0], user = r[1];
+    state.sample = r[2]; state.downloads = r[3];
+    if (state.downloads) $("exportBtn").hidden = false;
+    if (state.sample) {
+      try { var lim = await state.sample.limits(); state.canSeeImages = !!(lim && lim.images); } catch (e) { state.canSeeImages = false; }
+    }
+    var uid = user ? await user.id() : null;
+    if (!db || !uid) { disable("Sign in to Claude to save items. Nothing can be stored on this page without an account."); return; }
+    state.canWrite = true;
+    state.ref = db.doc("data/users/" + uid + "/inv").collection("items");
+    state.photosRef = db.doc("data/users/" + uid + "/inv").collection("photos");
+    if (!state.canSeeImages) setStatus("Point the camera at a barcode. Items without a barcode need a typed name.");
+    state.ref.onSnapshot(function (snap) {
+      state.items = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; });
+      state.loaded = true;
+      var inEditor = document.activeElement && document.activeElement.closest && document.activeElement.closest(".editpanel");
+      if (state.editing && inEditor) state.pendingRender = true; else render();
+    }, function () { disable("Your inventory is not available right now. Reload to try again."); });
+  });
+})();
+</script>
+
+</body></html>
